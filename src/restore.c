@@ -1082,13 +1082,7 @@ restore_chain(pgBackup *dest_backup, parray *parent_chain,
 		fio_fclose(out);
 		/* Now backup control file can be deleted */
 		if (params->incremental_mode != INCR_NONE)
-		{
-			pgFile *dst_control;
-			dst_control = pgFileNew(dest_pg_control_bak_fullpath, XLOG_CONTROL_BAK_FILE,
-			true,0, FIO_BACKUP_HOST);
-			fio_delete(dst_control->mode, dest_pg_control_bak_fullpath, FIO_LOCAL_HOST);
-			pgFileFree(dst_control);
-		}
+			fio_delete(S_IFREG, dest_pg_control_bak_fullpath, FIO_DB_HOST);
 	}
 
 	time(&end_time);
