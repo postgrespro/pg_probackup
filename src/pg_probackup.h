@@ -359,8 +359,8 @@ typedef enum ShowFormat
 #define PROGRAM_VERSION	"2.5.16"
 
 /* update when remote agent API or behaviour changes */
-#define AGENT_PROTOCOL_VERSION 20509
-#define AGENT_PROTOCOL_VERSION_STR "2.5.9"
+#define AGENT_PROTOCOL_VERSION 20517
+#define AGENT_PROTOCOL_VERSION_STR "2.5.17"
 
 /* update only when changing storage format */
 #define STORAGE_FORMAT_VERSION "2.4.4"
