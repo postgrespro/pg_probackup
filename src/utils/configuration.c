@@ -120,11 +120,11 @@ static char const * const subcmd_names[] =
 ProbackupSubcmd
 parse_subcmd(char const * const subcmd_str)
 {
-	struct {
+	static struct {
 		ProbackupSubcmd id;
 		char *name;
 	}
-	static const subcmd_additional_names[] = {
+	const subcmd_additional_names[] = {
 		{ HELP_CMD, "--help" },
 		{ HELP_CMD, "-?" },
 		{ VERSION_CMD, "--version" },

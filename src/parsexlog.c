@@ -681,7 +681,13 @@ get_first_record_lsn(const char *archivedir, XLogSegNo	segno,
 
 	while (attempts <= timeout)
 	{
+#if PG_VERSION_NUM >= 190000
+		char	   *errormsg = NULL;
+
+		record = XLogFindNextRecord(xlogreader, startpoint, &errormsg);
+#else
 		record = XLogFindNextRecord(xlogreader, startpoint);
+#endif
 
 		if (XLogRecPtrIsInvalid(record))
 			record = InvalidXLogRecPtr;
@@ -739,8 +745,15 @@ get_next_record_lsn(const char *archivedir, XLogSegNo	segno,
 	XLogBeginRead(xlogreader, startpoint);
 #endif
 
-	found = XLogFindNextRecord(xlogreader, startpoint);
+#if PG_VERSION_NUM >= 190000
+	{
+		char	   *errormsg = NULL;
 
+		found = XLogFindNextRecord(xlogreader, startpoint, &errormsg);
+	}
+#else
+	found = XLogFindNextRecord(xlogreader, startpoint);
+#endif
 	if (XLogRecPtrIsInvalid(found))
 	{
 		if (xlogreader->errormsg_buf[0] != '\0')
@@ -865,8 +878,15 @@ get_prior_record_lsn(const char *archivedir, XLogRecPtr start_lsn,
 		XLogBeginRead(xlogreader, startpoint);
 #endif
 
-		found = XLogFindNextRecord(xlogreader, startpoint);
+#if PG_VERSION_NUM >= 190000
+		{
+			char	   *errormsg = NULL;
 
+			found = XLogFindNextRecord(xlogreader, startpoint, &errormsg);
+		}
+#else
+		found = XLogFindNextRecord(xlogreader, startpoint);
+#endif
 		if (XLogRecPtrIsInvalid(found))
 		{
 			if (xlogreader->errormsg_buf[0] != '\0')
@@ -1376,7 +1396,15 @@ XLogThreadWorker(void *arg)
 	XLogBeginRead(xlogreader, thread_arg->startpoint);
 #endif
 
+#if PG_VERSION_NUM >= 190000
+	{
+		char	   *errormsg = NULL;
+
+		found = XLogFindNextRecord(xlogreader, thread_arg->startpoint, &errormsg);
+	}
+#else
 	found = XLogFindNextRecord(xlogreader, thread_arg->startpoint);
+#endif
 
 	/*
 	 * We get invalid WAL record pointer usually when WAL segment is absent or
@@ -1611,7 +1639,15 @@ start:
 	CleanupXLogPageRead(xlogreader);
 	xlogreader->currRecPtr = InvalidXLogRecPtr;
 	/* Skip over the page header and contrecord if any */
+#if PG_VERSION_NUM >= 190000
+	{
+		char	   *errormsg = NULL;
+
+		found = XLogFindNextRecord(xlogreader, arg->startpoint, &errormsg);
+	}
+#else
 	found = XLogFindNextRecord(xlogreader, arg->startpoint);
+#endif
 
 	/*
 	 * We get invalid WAL record pointer usually when WAL segment is

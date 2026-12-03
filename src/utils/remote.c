@@ -160,7 +160,7 @@ bool launch_agent(void)
 	if (instance_config.remote.path)
 	{
 		char const* probackup = PROGRAM_NAME_FULL;
-		char* sep = strrchr(probackup, '/');
+		char const* sep = strrchr(probackup, '/');
 		if (sep != NULL) {
 			probackup = sep + 1;
 		}
@@ -210,6 +210,11 @@ bool launch_agent(void)
 	SYS_CHECK(child_pid = fork());
 
 	if (child_pid == 0) { /* child */
+#if PG_VERSION_NUM < 190000
+		pqsignal(SIGQUIT, SIG_IGN);
+#else
+		pqsignal(SIGQUIT, PG_SIG_IGN);
+#endif
 		SYS_CHECK(close(STDIN_FILENO));
 		SYS_CHECK(close(STDOUT_FILENO));
 		SYS_CHECK(close(STDERR_FILENO));

@@ -1064,7 +1064,7 @@ init_cancel_handler(void)
 {
 #if PG_VERSION_NUM < 180000
 	oldhandler = pqsignal(SIGINT, handle_interrupt);
-#else
+#elif PG_VERSION_NUM < 190000
 	{
 		struct sigaction act, oldact;
 
@@ -1078,6 +1078,16 @@ init_cancel_handler(void)
 
 		oldhandler = oldact.sa_handler;
 	}
+#else
+	/*
+	 * Since PostgreSQL 19, pqsignal() no longer returns the previous
+	 * handler, and SIGNAL_ARGS has two arguments, making handle_interrupt
+	 * incompatible with sa_handler.  init_cancel_handler() is called early
+	 * from pgut_init(), before any custom signal handlers are installed,
+	 * so the previous SIGINT handler is always the default one.
+	 */
+    pqsignal(SIGINT, handle_interrupt);
+    oldhandler = PG_SIG_DFL;
 #endif
 	pqsignal(SIGQUIT, handle_interrupt);
 	pqsignal(SIGTERM, handle_interrupt);

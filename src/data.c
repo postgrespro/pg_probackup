@@ -179,8 +179,11 @@ parse_page(Page page, XLogRecPtr *lsn)
 	PageHeader	phdr = (PageHeader) page;
 
 	/* Get lsn from page header */
+#if PG_VERSION_NUM >= 190000
+	*lsn = PageXLogRecPtrGet(&phdr->pd_lsn);
+#else
 	*lsn = PageXLogRecPtrGet(phdr->pd_lsn);
-
+#endif
 	if (PageGetPageSize(page) == BLCKSZ &&
 	//	PageGetPageLayoutVersion(phdr) == PG_PAGE_LAYOUT_VERSION &&
 		(phdr->pd_flags & ~PD_VALID_FLAG_BITS) == 0 &&

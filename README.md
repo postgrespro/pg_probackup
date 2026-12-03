@@ -6,7 +6,7 @@
 `pg_probackup` is a utility to manage backup and recovery of PostgreSQL database clusters. It is designed to perform periodic backups of the PostgreSQL instance that enable you to restore the server in case of a failure.
 
 The utility is compatible with:
-* PostgreSQL 13, 14, 15, 16, 17, 18
+* PostgreSQL 15, 16, 17, 18, 19. Earlier versions are outside the support lifecycle.
 
 As compared to other backup solutions, `pg_probackup` offers the following benefits that can help you implement different backup strategies and deal with large amounts of data:
 * Incremental backup: page-level incremental backup allows you to save disk space, speed up backup and restore. With three different incremental modes, you can plan the backup strategy in accordance with your data flow.
@@ -41,9 +41,9 @@ Regardless of the chosen backup type, all backups taken with `pg_probackup` supp
 ## ptrack support
 
 `PTRACK` backup support provided via following options:
-* vanilla PostgreSQL 13, 14, 15, 16, 17 with [ptrack extension](https://github.com/postgrespro/ptrack)
-* Postgres Pro Standard 13, 14, 15, 16, 17
-* Postgres Pro Enterprise 13, 14, 15, 16, 17
+* vanilla PostgreSQL 15, 16, 17, 18, 19 with [ptrack extension](https://github.com/postgrespro/ptrack)
+* Postgres Pro Standard 15, 16, 17, 18, 19
+* Postgres Pro Enterprise 15, 16, 17, 18, 19
 
 ## Limitations
 
@@ -91,7 +91,7 @@ The alternative way, without using the PGXS infrastructure, is to place `pg_prob
 cd <path_to_PostgreSQL_source_tree> && git clone https://github.com/postgrespro/pg_probackup contrib/pg_probackup && cd contrib/pg_probackup && make
 ```
 
-For version 18 you have to apply PostgreSQL core patch (patches/REL_18_STABLE_pg_probackup.patch) first and recompile and reinstall PostgreSQL
+For version 18, 19 you have to apply PostgreSQL core patch (patches/REL_xx_STABLE_pg_probackup.patch) first and recompile and reinstall PostgreSQL
 
 ### Windows
 
