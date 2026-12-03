@@ -2504,6 +2504,73 @@ class IncrRestoreTest(ProbackupTest, unittest.TestCase):
                     f.read())
         self.restore_node(backup_dir, 'node', node,
             backup_id=last_backup_id, options=['--progress', '--incremental-mode=checksum'])
+        self.assertFalse(
+            os.path.exists(bak_file),
+            "pg_control bak File should not exist: {0}".format(bak_file))
+        node.slow_start()
+        self.compare_pgdata(pgdata, self.pgdata_content(node.data_dir))
+
+    # @unittest.skip("skip")
+    def test_incr_restore_missing_pg_control_bak(self):
+        """
+        Check that incremental restore succeeds if pg_control.pbk.bak
+        is missing at the moment of its removal
+        """
+        self._check_gdb_flag_or_skip_test()
+        node = self.make_simple_node('node',
+            set_replication=True,
+            initdb_params=['--data-checksums'])
+
+        backup_dir = os.path.join(self.tmp_path, self.module_name, self.fname, 'backup')
+        self.init_pb(backup_dir)
+        self.add_instance(backup_dir, 'node', node)
+        self.set_archiving(backup_dir, 'node', node)
+        node.slow_start()
+
+        node.pgbench_init(scale=1)
+
+        full_backup_id = self.backup_node(backup_dir, 'node', node, backup_type='full')
+
+        pgbench = node.pgbench(
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            options=['-T', '5', '-c', '1', '--no-vacuum'])
+        pgbench.wait()
+        pgbench.stdout.close()
+
+        last_backup_id = self.backup_node(backup_dir, 'node', node, backup_type='delta')
+
+        pgdata = self.pgdata_content(node.data_dir)
+        node.cleanup()
+
+        self.restore_node(backup_dir, 'node', node, backup_id=full_backup_id)
+
+        count = 0
+        filelist = self.get_backup_filelist(backup_dir, 'node', last_backup_id)
+        for file in filelist:
+            # count only nondata files
+            if int(filelist[file]['is_datafile']) == 0 and \
+                    not stat.S_ISDIR(int(filelist[file]['mode'])) and \
+                    not filelist[file]['size'] == '0' and \
+                    file != 'database_map':
+                count += 1
+
+        # stop right before pg_control is restored
+        gdb = self.restore_node(backup_dir, 'node', node, gdb=True,
+            backup_id=last_backup_id, options=['--progress', '--incremental-mode=checksum'])
+        gdb.verbose = False
+        gdb.set_breakpoint('restore_non_data_file')
+        gdb.run_until_break()
+        gdb.continue_execution_until_break(count - 1)
+
+        bak_file = os.path.join(node.data_dir, 'global', 'pg_control.pbk.bak')
+        self.assertTrue(
+            os.path.exists(bak_file),
+            "pg_control bak File should exist: {0}".format(bak_file))
+        os.remove(bak_file)
+
+        gdb.remove_all_breakpoints()
+        gdb.continue_execution_until_exit()
+
         node.slow_start()
         self.compare_pgdata(pgdata, self.pgdata_content(node.data_dir))
 
