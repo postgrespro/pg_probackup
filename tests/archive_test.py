@@ -497,6 +497,86 @@ class ArchiveTest(ProbackupTest, unittest.TestCase):
             'different checksum, overwriting', log.content)
 
     # @unittest.skip("skip")
+    def test_archive_push_rename_failure(self):
+        """
+        Archive-push if renaming of temp file fails.
+        https://github.com/postgrespro/pg_probackup/issues/680
+        """
+        backup_dir = os.path.join(self.tmp_path, self.module_name, self.fname, 'backup')
+        node = self.make_simple_node(
+            base_dir=os.path.join(self.module_name, self.fname, 'node'),
+            set_replication=True,
+            initdb_params=['--data-checksums'],
+            pg_options={'checkpoint_timeout': '30s'})
+
+        self.init_pb(backup_dir)
+        self.add_instance(backup_dir, 'node', node)
+        self.set_archiving(backup_dir, 'node', node)
+
+        segment = '000000010000000000000001'
+        wals_dir = os.path.join(backup_dir, 'wal', 'node')
+        if self.archive_compress:
+            filename = segment + '.gz'
+        else:
+            filename = segment
+        file = os.path.join(wals_dir, filename)
+
+        # a directory in place of the destination file makes rename() fail
+        os.mkdir(file)
+        with open(os.path.join(file, 'dummy'), 'w') as f:
+            f.write('dummy')
+
+        node.slow_start()
+        node.safe_psql(
+            "postgres",
+            "create table t_heap as select i as id, md5(i::text) as text, "
+            "md5(repeat(i::text,10))::tsvector as tsvector "
+            "from generate_series(0,100500) i")
+        log_file = os.path.join(node.logs_dir, 'postgresql.log')
+
+        self.switch_wal_segment(node)
+
+        log = tail_file(log_file, linetimeout=30, totaltimeout=120,
+                        collect=True)
+        log.wait(contains = 'The failed archive command was')
+
+        self.assertIn('Cannot rename file', log.content)
+        self.assertNotIn(
+            'pg_probackup archive-push completed successfully', log.content)
+
+        # stop retries, so that no archive-push is running during the checks
+        self.set_archiving(
+            backup_dir, 'node', node, custom_archive_command='exit 1')
+        node.reload()
+        log.drop_content()
+        log.wait(contains = 'The failed archive command was: exit 1')
+
+        if self.get_version(node) < 100000:
+            pg_wal = os.path.join(node.data_dir, 'pg_xlog')
+        else:
+            pg_wal = os.path.join(node.data_dir, 'pg_wal')
+        status_dir = os.path.join(pg_wal, 'archive_status')
+
+        self.assertTrue(
+            os.path.exists(os.path.join(status_dir, segment + '.ready')))
+        self.assertFalse(
+            os.path.exists(os.path.join(status_dir, segment + '.done')))
+        self.assertTrue(os.path.exists(os.path.join(pg_wal, segment)))
+
+        # no orphaned temp file is left in the archive
+        self.assertFalse(os.path.exists(file + '.part'))
+
+        # segment is pushed once the obstacle is gone
+        shutil.rmtree(file)
+        self.set_archiving(backup_dir, 'node', node)
+        node.reload()
+
+        log.stop_collect()
+        log.wait(contains = 'pg_probackup archive-push completed successfully')
+
+        self.assertTrue(os.path.isfile(file))
+
+    # @unittest.skip("skip")
     def test_archive_push_partial_file_exists(self):
         """Archive-push if stale '.part' file exists"""
         backup_dir = os.path.join(self.tmp_path, self.module_name, self.fname, 'backup')

@@ -1322,7 +1322,14 @@ fio_rename(char const* old_path, char const* new_path, fio_location location)
 		IO_CHECK(fio_write_all(fio_stdout, old_path, old_path_len), old_path_len);
 		IO_CHECK(fio_write_all(fio_stdout, new_path, new_path_len), new_path_len);
 
-		//TODO: wait for confirmation.
+		IO_CHECK(fio_read_all(fio_stdin, &hdr, sizeof(hdr)), sizeof(hdr));
+		Assert(hdr.cop == FIO_RENAME);
+
+		if (hdr.arg != 0)
+		{
+			errno = hdr.arg;
+			return -1;
+		}
 
 		return 0;
 	}
@@ -1330,6 +1337,19 @@ fio_rename(char const* old_path, char const* new_path, fio_location location)
 	{
 		return rename(old_path, new_path);
 	}
+}
+
+static void
+fio_rename_impl(char const* old_path, char const* new_path, int out)
+{
+	fio_header hdr;
+
+	hdr.cop = FIO_RENAME;
+	hdr.handle = -1;
+	hdr.size = 0;
+	hdr.arg = rename(old_path, new_path) < 0 ? errno : 0;
+
+	IO_CHECK(fio_write_all(out, &hdr, sizeof(hdr)), sizeof(hdr));
 }
 
 /* Sync file to disk */
@@ -3905,7 +3925,7 @@ fio_communicate(int in, int out)
 			IO_CHECK(fio_write_all(out, &hdr, sizeof(hdr)), sizeof(hdr));
 			break;
 		  case FIO_RENAME: /* Rename file */
-			SYS_CHECK(rename(buf, buf + strlen(buf) + 1));
+			fio_rename_impl(buf, buf + strlen(buf) + 1, out);
 			break;
 		  case FIO_SYMLINK: /* Create symbolic link */
 			fio_symlink_impl(out, buf, hdr.arg > 0 ? true : false);
